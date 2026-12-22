@@ -67,9 +67,7 @@
       transition: background 0.2s;
     }
 
-    .close-btn:hover {
-      background-color: #dc2626;
-    }
+    .close-btn:hover { background-color: #dc2626; }
 
     .subtitle {
       font-size: 12.5px;
@@ -101,9 +99,7 @@
       transition: background 0.2s;
     }
 
-    .choose-btn:hover {
-      background-color: #ffffff;
-    }
+    .choose-btn:hover { background-color: #ffffff; }
 
     .file-name {
       font-size: 13px;
@@ -126,15 +122,13 @@
       color: #f1f5f9;
       border: 1px solid #263547;
       border-radius: 8px;
-      padding: 10px 10px;
+      padding: 10px;
       font-size: 12.5px;
       outline: none;
       cursor: pointer;
     }
 
-    .select-box:focus {
-      border-color: #f97316;
-    }
+    .select-box:focus { border-color: #f97316; }
 
     .upscale-btn {
       width: 100%;
@@ -153,14 +147,8 @@
       transition: background 0.2s;
     }
 
-    .upscale-btn:hover {
-      background-color: #ea580c;
-    }
-
-    .upscale-btn:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
+    .upscale-btn:hover { background-color: #ea580c; }
+    .upscale-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
     .status-box {
       margin-top: 12px;
@@ -172,27 +160,135 @@
       gap: 6px;
     }
 
-    .preview-area {
-      margin-top: 12px;
+    .preview-area { margin-top: 12px; }
+
+    /* Zoom Toolbar */
+    .zoom-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: #080d14;
+      border: 1px solid #1e293b;
+      border-radius: 8px 8px 0 0;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: #94a3b8;
     }
 
-    .img-wrapper {
-      border-radius: 8px;
+    .zoom-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .z-btn {
+      background-color: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 5px;
+      padding: 3px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .z-btn:hover { background-color: #334155; }
+
+    /* Comparison Viewport */
+    .compare-viewport {
+      position: relative;
+      width: 100%;
+      height: 260px;
       overflow: hidden;
       border: 1px solid #263547;
+      border-top: none;
+      border-radius: 0 0 8px 8px;
       background-color: #000000;
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+    }
+
+    .compare-viewport:active { cursor: grabbing; }
+
+    .zoom-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-origin: center center;
+      transition: transform 0.08s ease-out;
+    }
+
+    .zoom-stage img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      display: block;
+    }
+
+    /* Before Image clipped by slider */
+    #beforeImg {
+      clip-path: inset(0 50% 0 0);
+      z-index: 2;
+    }
+
+    #afterImg {
+      z-index: 1;
+    }
+
+    /* Split Divider Line */
+    .slider-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background-color: #f97316;
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.9);
+      z-index: 10;
+      cursor: ew-resize;
+      transform: translateX(-50%);
+    }
+
+    .slider-handle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background-color: #f97316;
+      border: 2px solid #ffffff;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: bold;
       display: flex;
       align-items: center;
       justify-content: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
     }
 
-    .img-wrapper img {
-      width: 100%;
-      height: auto;
-      max-height: 280px;
-      object-fit: contain;
-      display: block;
+    .badge-label {
+      position: absolute;
+      top: 8px;
+      background: rgba(5, 8, 13, 0.78);
+      color: #f8fafc;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 4px;
+      border: 1px solid #334155;
+      z-index: 5;
+      pointer-events: none;
     }
+
+    .badge-before { left: 8px; }
+    .badge-after { right: 8px; color: #10b981; }
 
     .download-btn {
       margin-top: 12px;
@@ -217,15 +313,12 @@
       color: #ffffff;
     }
 
-    .hidden {
-      display: none !important;
-    }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
 
   <div class="card">
-    <!-- Header -->
     <div class="header">
       <h1 class="title"><span>✨</span> 8K Ultra-HD Image Upscaler</h1>
       <button id="resetBtn" class="close-btn" title="Reset">✕</button>
@@ -233,14 +326,12 @@
 
     <p class="subtitle">Free High-Quality Sharpen + Detail Boost (Up to 8K 7680px)</p>
 
-    <!-- File Upload Box -->
     <div class="file-box">
       <label for="imageInput" class="choose-btn">Choose file</label>
       <span id="fileName" class="file-name">No file chosen</span>
       <input type="file" id="imageInput" accept="image/*" class="hidden" />
     </div>
 
-    <!-- Resolution & Sharpen Dropdowns -->
     <div class="controls-row">
       <select id="resolutionSelect" class="select-box">
         <option value="7680" selected>8K Extreme-HD (7680px)</option>
@@ -255,20 +346,37 @@
       </select>
     </div>
 
-    <!-- Upscale Button -->
     <button id="upscaleBtn" class="upscale-btn">
       <span>🚀</span> <span id="btnText">Upscale to 8K HD Now</span>
     </button>
 
-    <!-- Status Message -->
     <div id="statusBox" class="status-box hidden">
       <span>✅</span> <span id="statusText">Ready! Upscaled to 7680×4320 (8K Ultra-HD)</span>
     </div>
 
-    <!-- Preview & Download -->
+    <!-- Preview with Before/After Slider + Zoom -->
     <div id="previewContainer" class="preview-area hidden">
-      <div class="img-wrapper">
-        <img id="previewImg" alt="Upscaled Preview" />
+      <div class="zoom-toolbar">
+        <span id="zoomLevelText">Zoom: 100%</span>
+        <div class="zoom-btns">
+          <button type="button" id="zoomOutBtn" class="z-btn">−</button>
+          <button type="button" id="zoomResetBtn" class="z-btn">1:1</button>
+          <button type="button" id="zoomInBtn" class="z-btn">+</button>
+        </div>
+      </div>
+
+      <div id="compareViewport" class="compare-viewport">
+        <span class="badge-label badge-before">Original</span>
+        <span class="badge-label badge-after">8K Upscaled</span>
+
+        <div id="zoomStage" class="zoom-stage">
+          <img id="afterImg" alt="8K Upscaled" />
+          <img id="beforeImg" alt="Original" />
+        </div>
+
+        <div id="sliderLine" class="slider-line">
+          <div class="slider-handle">↔</div>
+        </div>
       </div>
 
       <button id="downloadBtn" class="download-btn">
