@@ -4,97 +4,280 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>8K Ultra-HD Image Upscaler</title>
-  <script src="https://tailwindcss.com"></script>
   <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
     body {
-      background-color: #060a10;
+      background-color: #05080d;
       color: #f8fafc;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
     }
-    .card-bg {
-      background-color: #0d1520;
-      border: 1px solid #1e293b;
+
+    .card {
+      background-color: #0c141d;
+      border: 1px solid #1c2938;
+      border-radius: 16px;
+      padding: 20px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
     }
-    .input-box {
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .title {
+      font-size: 19px;
+      font-weight: 700;
+      color: #f97316;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      line-height: 1.2;
+    }
+
+    .close-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background-color: #ef4444;
+      color: #ffffff;
+      border: none;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+
+    .close-btn:hover {
+      background-color: #dc2626;
+    }
+
+    .subtitle {
+      font-size: 12.5px;
+      color: #94a3b8;
+      margin-bottom: 16px;
+      line-height: 1.4;
+    }
+
+    .file-box {
       background-color: #080d14;
       border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
-    /* Custom scrollbar for dark theme */
-    ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-track { background: #060a10; }
-    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+
+    .choose-btn {
+      background-color: #e2e8f0;
+      color: #0f172a;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 5px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+
+    .choose-btn:hover {
+      background-color: #ffffff;
+    }
+
+    .file-name {
+      font-size: 13px;
+      color: #e2e8f0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .controls-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .select-box {
+      width: 100%;
+      background-color: #0c141d;
+      color: #f1f5f9;
+      border: 1px solid #263547;
+      border-radius: 8px;
+      padding: 10px 10px;
+      font-size: 12.5px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .select-box:focus {
+      border-color: #f97316;
+    }
+
+    .upscale-btn {
+      width: 100%;
+      background-color: #f97316;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.2s;
+    }
+
+    .upscale-btn:hover {
+      background-color: #ea580c;
+    }
+
+    .upscale-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .status-box {
+      margin-top: 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #10b981;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .preview-area {
+      margin-top: 12px;
+    }
+
+    .img-wrapper {
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #263547;
+      background-color: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .img-wrapper img {
+      width: 100%;
+      height: auto;
+      max-height: 280px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .download-btn {
+      margin-top: 12px;
+      width: 100%;
+      background-color: #10b981;
+      color: #042f2e;
+      border: none;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.2s;
+    }
+
+    .download-btn:hover {
+      background-color: #059669;
+      color: #ffffff;
+    }
+
+    .hidden {
+      display: none !important;
+    }
   </style>
 </head>
-<body class="min-h-screen flex items-center justify-center p-4">
+<body>
 
-  <!-- Main Modal Card -->
-  <div class="card-bg w-full max-w-md rounded-2xl p-5 shadow-2xl relative">
-    
-    <!-- Header & Close/Reset Button -->
-    <div class="flex items-center justify-between mb-1">
-      <h1 class="text-xl font-bold text-[#f97316] flex items-center gap-2">
-        <span>✨</span> 8K Ultra-HD Image Upscaler
-      </h1>
-      <button id="resetBtn" title="Reset" class="w-8 h-8 rounded-full bg-[#ef4444] hover:bg-red-600 text-white flex items-center justify-center text-sm font-bold transition">
-        ✕
-      </button>
+  <div class="card">
+    <!-- Header -->
+    <div class="header">
+      <h1 class="title"><span>✨</span> 8K Ultra-HD Image Upscaler</h1>
+      <button id="resetBtn" class="close-btn" title="Reset">✕</button>
     </div>
 
-    <p class="text-xs text-slate-400 mb-4">
-      Free High-Quality Sharpen + Detail Boost (Up to 8K 7680px)
-    </p>
+    <p class="subtitle">Free High-Quality Sharpen + Detail Boost (Up to 8K 7680px)</p>
 
-    <!-- File Picker Box -->
-    <div class="input-box rounded-lg p-2.5 mb-3 flex items-center gap-3">
-      <label for="imageInput" class="bg-slate-200 hover:bg-white text-slate-900 text-xs font-semibold px-3 py-1.5 rounded cursor-pointer transition shrink-0">
-        Choose file
-      </label>
-      <span id="fileName" class="text-xs text-slate-300 truncate">No file chosen</span>
+    <!-- File Upload Box -->
+    <div class="file-box">
+      <label for="imageInput" class="choose-btn">Choose file</label>
+      <span id="fileName" class="file-name">No file chosen</span>
       <input type="file" id="imageInput" accept="image/*" class="hidden" />
     </div>
 
-    <!-- Dropdowns Row -->
-    <div class="grid grid-cols-2 gap-2.5 mb-3">
-      <select id="resolutionSelect" class="input-box text-xs text-slate-200 rounded-lg px-3 py-2.5 outline-none focus:border-[#f97316]">
+    <!-- Resolution & Sharpen Dropdowns -->
+    <div class="controls-row">
+      <select id="resolutionSelect" class="select-box">
         <option value="7680" selected>8K Extreme-HD (7680px)</option>
         <option value="3840">4K Ultra-HD (3840px)</option>
         <option value="2560">2K Quad-HD (2560px)</option>
       </select>
 
-      <select id="sharpenSelect" class="input-box text-xs text-slate-200 rounded-lg px-3 py-2.5 outline-none focus:border-[#f97316]">
+      <select id="sharpenSelect" class="select-box">
         <option value="high" selected>High Detail Sharpen</option>
         <option value="medium">Balanced Sharpen</option>
         <option value="none">Smooth Upscale Only</option>
       </select>
     </div>
 
-    <!-- Primary Upscale Action Button -->
-    <button id="upscaleBtn" class="w-full bg-[#f97316] hover:bg-[#ea580c] disabled:opacity-50 text-white font-bold text-sm py-3 rounded-lg shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
+    <!-- Upscale Button -->
+    <button id="upscaleBtn" class="upscale-btn">
       <span>🚀</span> <span id="btnText">Upscale to 8K HD Now</span>
     </button>
 
     <!-- Status Message -->
-    <div id="statusBox" class="hidden mt-3 text-xs font-medium text-[#10b981] flex items-center gap-1.5">
+    <div id="statusBox" class="status-box hidden">
       <span>✅</span> <span id="statusText">Ready! Upscaled to 7680×4320 (8K Ultra-HD)</span>
     </div>
 
-    <!-- Preview Container -->
-    <div id="previewContainer" class="hidden mt-3">
-      <div class="rounded-lg overflow-hidden border border-slate-700 bg-black flex items-center justify-center">
-        <img id="previewImg" class="w-full h-auto max-h-64 object-contain" alt="Upscaled Preview" />
+    <!-- Preview & Download -->
+    <div id="previewContainer" class="preview-area hidden">
+      <div class="img-wrapper">
+        <img id="previewImg" alt="Upscaled Preview" />
       </div>
 
-      <!-- Download PNG Button -->
-      <button id="downloadBtn" class="mt-3 w-full bg-[#10b981] hover:bg-[#059669] text-slate-950 font-bold text-sm py-3 rounded-lg shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
+      <button id="downloadBtn" class="download-btn">
         <span>⬇️</span> <span id="downloadText">Download 8K PNG Image</span>
       </button>
     </div>
-
   </div>
 
-  <!-- Hidden High-Res Canvas -->
   <canvas id="processCanvas" class="hidden"></canvas>
-
   <script src="upscaler.js"></script>
 </body>
 </html>
