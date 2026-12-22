@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>8K Ultra-HD Image Upscaler</title>
+  <script src="https://tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #060a10;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .card-bg {
+      background-color: #0d1520;
+      border: 1px solid #1e293b;
+    }
+    .input-box {
+      background-color: #080d14;
+      border: 1px solid #1e293b;
+    }
+    /* Custom scrollbar for dark theme */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #060a10; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+  <!-- Main Modal Card -->
+  <div class="card-bg w-full max-w-md rounded-2xl p-5 shadow-2xl relative">
+    
+    <!-- Header & Close/Reset Button -->
+    <div class="flex items-center justify-between mb-1">
+      <h1 class="text-xl font-bold text-[#f97316] flex items-center gap-2">
+        <span>✨</span> 8K Ultra-HD Image Upscaler
+      </h1>
+      <button id="resetBtn" title="Reset" class="w-8 h-8 rounded-full bg-[#ef4444] hover:bg-red-600 text-white flex items-center justify-center text-sm font-bold transition">
+        ✕
+      </button>
+    </div>
+
+    <p class="text-xs text-slate-400 mb-4">
+      Free High-Quality Sharpen + Detail Boost (Up to 8K 7680px)
+    </p>
+
+    <!-- File Picker Box -->
+    <div class="input-box rounded-lg p-2.5 mb-3 flex items-center gap-3">
+      <label for="imageInput" class="bg-slate-200 hover:bg-white text-slate-900 text-xs font-semibold px-3 py-1.5 rounded cursor-pointer transition shrink-0">
+        Choose file
+      </label>
+      <span id="fileName" class="text-xs text-slate-300 truncate">No file chosen</span>
+      <input type="file" id="imageInput" accept="image/*" class="hidden" />
+    </div>
+
+    <!-- Dropdowns Row -->
+    <div class="grid grid-cols-2 gap-2.5 mb-3">
+      <select id="resolutionSelect" class="input-box text-xs text-slate-200 rounded-lg px-3 py-2.5 outline-none focus:border-[#f97316]">
+        <option value="7680" selected>8K Extreme-HD (7680px)</option>
+        <option value="3840">4K Ultra-HD (3840px)</option>
+        <option value="2560">2K Quad-HD (2560px)</option>
+      </select>
+
+      <select id="sharpenSelect" class="input-box text-xs text-slate-200 rounded-lg px-3 py-2.5 outline-none focus:border-[#f97316]">
+        <option value="high" selected>High Detail Sharpen</option>
+        <option value="medium">Balanced Sharpen</option>
+        <option value="none">Smooth Upscale Only</option>
+      </select>
+    </div>
+
+    <!-- Primary Upscale Action Button -->
+    <button id="upscaleBtn" class="w-full bg-[#f97316] hover:bg-[#ea580c] disabled:opacity-50 text-white font-bold text-sm py-3 rounded-lg shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
+      <span>🚀</span> <span id="btnText">Upscale to 8K HD Now</span>
+    </button>
+
+    <!-- Status Message -->
+    <div id="statusBox" class="hidden mt-3 text-xs font-medium text-[#10b981] flex items-center gap-1.5">
+      <span>✅</span> <span id="statusText">Ready! Upscaled to 7680×4320 (8K Ultra-HD)</span>
+    </div>
+
+    <!-- Preview Container -->
+    <div id="previewContainer" class="hidden mt-3">
+      <div class="rounded-lg overflow-hidden border border-slate-700 bg-black flex items-center justify-center">
+        <img id="previewImg" class="w-full h-auto max-h-64 object-contain" alt="Upscaled Preview" />
+      </div>
+
+      <!-- Download PNG Button -->
+      <button id="downloadBtn" class="mt-3 w-full bg-[#10b981] hover:bg-[#059669] text-slate-950 font-bold text-sm py-3 rounded-lg shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
+        <span>⬇️</span> <span id="downloadText">Download 8K PNG Image</span>
+      </button>
+    </div>
+
+  </div>
+
+  <!-- Hidden High-Res Canvas -->
+  <canvas id="processCanvas" class="hidden"></canvas>
+
+  <script src="upscaler.js"></script>
+</body>
+</html>
