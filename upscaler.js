@@ -411,3 +411,66 @@ resetBtn.addEventListener('click', () => {
   progressWrap.classList.add('hidden');
   resetZoomAndSlider();
 });
+// Built-in Zero-Dependency ZIP Creator (Replaces External CDN)
+class JSZip {
+  constructor() { this.files = []; }
+  file(name, blob) { this.files.push({ name, blob }); }
+  async generateAsync() {
+    const encoder = new TextEncoder();
+    const parts = [];
+    const centralDir = [];
+    let offset = 0;
+
+    for (const f of this.files) {
+      const nameBytes = encoder.encode(f.name);
+      const data = new Uint8Array(await f.blob.arrayBuffer());
+      const crc = this.crc32(data);
+
+      const header = new Uint8Array(30 + nameBytes.length);
+      const view = new DataView(header.buffer);
+      view.setUint32(0, 0x04034b50, true);
+      view.setUint16(4, 20, true);
+      view.setUint32(14, crc, true);
+      view.setUint32(18, data.length, true);
+      view.setUint32(22, data.length, true);
+      view.setUint16(26, nameBytes.length, true);
+      header.set(nameBytes, 30);
+
+      parts.push(header, data);
+
+      const cdir = new Uint8Array(46 + nameBytes.length);
+      const cview = new DataView(cdir.buffer);
+      cview.setUint32(0, 0x02014b50, true);
+      cview.setUint16(4, 20, true);
+      cview.setUint16(6, 20, true);
+      cview.setUint32(16, crc, true);
+      cview.setUint32(20, data.length, true);
+      cview.setUint32(24, data.length, true);
+      cview.setUint16(28, nameBytes.length, true);
+      cview.setUint32(42, offset, true);
+      cdir.set(nameBytes, 46);
+
+      centralDir.push(cdir);
+      offset += header.length + data.length;
+    }
+
+    const cdirSize = centralDir.reduce((a, b) => a + b.length, 0);
+    const eocd = new Uint8Array(22);
+    const eview = new DataView(eocd.buffer);
+    eview.setUint32(0, 0x06054b50, true);
+    eview.setUint16(8, this.files.length, true);
+    eview.setUint16(10, this.files.length, true);
+    eview.setUint32(12, cdirSize, true);
+    eview.setUint32(16, offset, true);
+
+    return new Blob([...parts, ...centralDir, eocd], { type: 'application/zip' });
+  }
+  crc32(buf) {
+    let crc = -1;
+    for (let i = 0; i < buf.length; i++) {
+      crc ^= buf[i];
+      for (let j = 0; j < 8; j++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    }
+    return (crc ^ -1) >>> 0;
+  }
+}
