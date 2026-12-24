@@ -4,13 +4,20 @@ const resolutionSelect = document.getElementById('resolutionSelect');
 const sharpenSelect = document.getElementById('sharpenSelect');
 const upscaleBtn = document.getElementById('upscaleBtn');
 const btnText = document.getElementById('btnText');
+const progressWrap = document.getElementById('progressWrap');
+const progressLabel = document.getElementById('progressLabel');
+const progressPercent = document.getElementById('progressPercent');
+const progressFill = document.getElementById('progressFill');
 const statusBox = document.getElementById('statusBox');
 const statusText = document.getElementById('statusText');
 const previewContainer = document.getElementById('previewContainer');
+const thumbStrip = document.getElementById('thumbStrip');
 const beforeImg = document.getElementById('beforeImg');
 const afterImg = document.getElementById('afterImg');
-const downloadBtn = document.getElementById('downloadBtn');
-const downloadText = document.getElementById('downloadText');
+const downloadAllBtn = document.getElementById('downloadAllBtn');
+const downloadAllText = document.getElementById('downloadAllText');
+const downloadSingleBtn = document.getElementById('downloadSingleBtn');
+const downloadSingleText = document.getElementById('downloadSingleText');
 const resetBtn = document.getElementById('resetBtn');
 const canvas = document.getElementById('processCanvas');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -24,10 +31,9 @@ const zoomOutBtn = document.getElementById('zoomOutBtn');
 const zoomResetBtn = document.getElementById('zoomResetBtn');
 const zoomLevelText = document.getElementById('zoomLevelText');
 
-let loadedImage = null;
-let originalDataUrl = null;
-let originalFileName = 'upscaled_image';
-let finalBlobUrl = null;
+let selectedFiles = [];
+let processedItems = [];
+let activeIndex = 0;
 
 // Zoom & Pan State
 let scale = 1;
@@ -46,8 +52,8 @@ function updateTransform() {
 }
 
 function updateClipPath() {
-  // Adjust clip-path relative to zoom and pan so slider line stays accurate
   const rect = compareViewport.getBoundingClientRect();
+  if (!rect.width) return;
   const sliderPx = (sliderPercent / 100) * rect.width;
   const stageLeft = (rect.width - rect.width * scale) / 2 + panX;
   const relX = (sliderPx - stageLeft) / scale;
@@ -95,7 +101,7 @@ sliderLine.addEventListener('pointermove', (e) => {
 
 sliderLine.addEventListener('pointerup', () => { isSliding = false; });
 
-// Viewport Panning when Zoomed In
+// Viewport Panning
 compareViewport.addEventListener('pointerdown', (e) => {
   if (scale <= 1) return;
   isPanning = true;
@@ -113,7 +119,6 @@ compareViewport.addEventListener('pointermove', (e) => {
 
 compareViewport.addEventListener('pointerup', () => { isPanning = false; });
 
-// Mouse Wheel Zoom
 compareViewport.addEventListener('wheel', (e) => {
   e.preventDefault();
   const delta = e.deltaY < 0 ? 0.3 : -0.3;
@@ -122,37 +127,37 @@ compareViewport.addEventListener('wheel', (e) => {
   updateTransform();
 }, { passive: false });
 
-// Update button labels when resolution changes
+// Update labels when resolution changes
 resolutionSelect.addEventListener('change', () => {
   const label = resolutionSelect.value === '7680' ? '8K' : resolutionSelect.value === '3840' ? '4K' : '2K';
-  btnText.textContent = `Upscale to ${label} HD Now`;
-  downloadText.textContent = `Download ${label} PNG Image`;
+  btnText.textContent = selectedFiles.length > 1
+    ? `Upscale All (${selectedFiles.length}) to ${label} HD`
+    : `Upscale to ${label} HD Now`;
   document.querySelector('.badge-after').textContent = `${label} Upscaled`;
 });
 
-// Handle Image Selection
+// Handle Multiple Files Selection
 imageInput.addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
+  selectedFiles = Array.from(e.target.files);
+  if (selectedFiles.length === 0) return;
 
-  fileNameDisplay.textContent = file.name;
-  originalFileName = file.name.replace(/\.[^/.]+$/, "");
+  processedItems = [];
   statusBox.classList.add('hidden');
   previewContainer.classList.add('hidden');
+  progressWrap.classList.add('hidden');
 
-  const reader = new FileReader();
-  reader.onload = (event) => {
-    originalDataUrl = event.target.result;
-    const img = new Image();
-    img.onload = () => {
-      loadedImage = img;
-    };
-    img.src = originalDataUrl;
-  };
-  reader.readAsDataURL(file);
+  const label = resolutionSelect.value === '7680' ? '8K' : resolutionSelect.value === '3840' ? '4K' : '2K';
+
+  if (selectedFiles.length === 1) {
+    fileNameDisplay.textContent = selectedFiles[0].name;
+    btnText.textContent = `Upscale to ${label} HD Now`;
+  } else {
+    fileNameDisplay.textContent = `${selectedFiles.length} images selected`;
+    btnText.textContent = `Upscale All (${selectedFiles.length}) to ${label} HD`;
+  }
 });
 
-// Apply Convolution Sharpen Filter
+// Apply Sharpen Filter
 function applySharpen(context, width, height, intensity) {
   if (intensity === 'none') return;
 
@@ -179,89 +184,230 @@ function applySharpen(context, width, height, intensity) {
   }
   context.putImageData(imgData, 0, 0);
 }
+// Helper: Process a single File into Promise
+function processSingleFile(file, targetWidth, sharpenMode, tag) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const originalUrl = event.target.result;
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const aspectRatio = img.height / img.width;
+          const targetHeight = Math.round(targetWidth * aspectRatio);
 
-// Upscale Process
-upscaleBtn.addEventListener('click', () => {
-  if (!loadedImage) {
-    alert('Please choose an image file first!');
+          canvas.width = targetWidth;
+          canvas.height = targetHeight;
+
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+
+          applySharpen(ctx, targetWidth, targetHeight, sharpenMode);
+
+          // Generate 1600px Preview for Slider
+          const previewCanvas = document.createElement('canvas');
+          const pWidth = Math.min(1600, targetWidth);
+          const pHeight = Math.round(pWidth * aspectRatio);
+          previewCanvas.width = pWidth;
+          previewCanvas.height = pHeight;
+          previewCanvas.getContext('2d').drawImage(canvas, 0, 0, pWidth, pHeight);
+          const previewUrl = previewCanvas.toDataURL('image/jpeg', 0.92);
+
+          const baseName = file.name.replace(/\.[^/.]+$/, "");
+          const outputName = `${baseName}_${tag}_UltraHD.png`;
+
+          canvas.toBlob((blob) => {
+            canvas.width = 1;
+            canvas.height = 1;
+            resolve({
+              name: outputName,
+              originalUrl,
+              previewUrl,
+              blob
+            });
+          }, 'image/png');
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.onerror = reject;
+      img.src = originalUrl;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// Display Selected Thumbnail in Compare Viewport
+function showPreviewAtIndex(index) {
+  activeIndex = index;
+  const item = processedItems[index];
+  if (!item) return;
+
+  beforeImg.src = item.originalUrl;
+  afterImg.src = item.previewUrl;
+  resetZoomAndSlider();
+
+  const thumbs = thumbStrip.querySelectorAll('.thumb-item');
+  thumbs.forEach((el, i) => {
+    el.classList.toggle('active', i === index);
+  });
+
+  downloadSingleText.textContent = `Download This Image (${item.name})`;
+}
+
+// Render Thumbnail Strip
+function renderThumbnails() {
+  thumbStrip.innerHTML = '';
+  if (processedItems.length <= 1) {
+    thumbStrip.classList.add('hidden');
+    downloadSingleBtn.classList.add('hidden');
+    return;
+  }
+
+  thumbStrip.classList.remove('hidden');
+  downloadSingleBtn.classList.remove('hidden');
+
+  processedItems.forEach((item, index) => {
+    const div = document.createElement('div');
+    div.className = `thumb-item ${index === 0 ? 'active' : ''}`;
+    const img = document.createElement('img');
+    img.src = item.previewUrl;
+    div.appendChild(img);
+    div.addEventListener('click', () => showPreviewAtIndex(index));
+    thumbStrip.appendChild(div);
+  });
+}
+
+// Batch Upscale Execution
+upscaleBtn.addEventListener('click', async () => {
+  if (selectedFiles.length === 0) {
+    alert('Please choose one or more image files first!');
     return;
   }
 
   upscaleBtn.disabled = true;
-  btnText.textContent = 'Processing Ultra-HD...';
+  statusBox.classList.add('hidden');
+  previewContainer.classList.add('hidden');
+  progressWrap.classList.remove('hidden');
 
-  setTimeout(() => {
-    try {
-      const targetWidth = parseInt(resolutionSelect.value, 10);
-      const aspectRatio = loadedImage.height / loadedImage.width;
-      const targetHeight = Math.round(targetWidth * aspectRatio);
+  processedItems = [];
+  const targetWidth = parseInt(resolutionSelect.value, 10);
+  const sharpenMode = sharpenSelect.value;
+  const tag = targetWidth === 7680 ? '8K' : targetWidth === 3840 ? '4K' : '2K';
 
-      canvas.width = targetWidth;
-      canvas.height = targetHeight;
+  try {
+    for (let i = 0; i < selectedFiles.length; i++) {
+      const pct = Math.round((i / selectedFiles.length) * 100);
+      progressLabel.textContent = `Upscaling ${i + 1} of ${selectedFiles.length}: ${selectedFiles[i].name}`;
+      progressPercent.textContent = `${pct}%`;
+      progressFill.style.width = `${pct}%`;
 
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(loadedImage, 0, 0, targetWidth, targetHeight);
+      await new Promise(r => setTimeout(r, 60));
 
-      applySharpen(ctx, targetWidth, targetHeight, sharpenSelect.value);
-
-      // Sharp 2K Preview so Zoom-in shows real crisp detail
-      const previewCanvas = document.createElement('canvas');
-      const pWidth = Math.min(2000, targetWidth);
-      const pHeight = Math.round(pWidth * aspectRatio);
-      previewCanvas.width = pWidth;
-      previewCanvas.height = pHeight;
-      previewCanvas.getContext('2d').drawImage(canvas, 0, 0, pWidth, pHeight);
-
-      beforeImg.src = originalDataUrl;
-      afterImg.src = previewCanvas.toDataURL('image/jpeg', 0.95);
-
-      canvas.toBlob((blob) => {
-        if (finalBlobUrl) URL.revokeObjectURL(finalBlobUrl);
-        finalBlobUrl = URL.createObjectURL(blob);
-
-        const resTag = targetWidth === 7680 ? '8K Ultra-HD' : targetWidth === 3840 ? '4K Ultra-HD' : '2K QHD';
-        statusText.textContent = `Ready! Upscaled to ${targetWidth}×${targetHeight} (${resTag})`;
-        statusBox.classList.remove('hidden');
-        previewContainer.classList.remove('hidden');
-        resetZoomAndSlider();
-
-        upscaleBtn.disabled = false;
-        const label = targetWidth === 7680 ? '8K' : targetWidth === 3840 ? '4K' : '2K';
-        btnText.textContent = `Upscale to ${label} HD Now`;
-      }, 'image/png');
-
-    } catch (err) {
-      alert('Device memory limit reached for 8K. Try 4K resolution on mobile.');
-      upscaleBtn.disabled = false;
-      btnText.textContent = 'Upscale to 8K HD Now';
+      const result = await processSingleFile(selectedFiles[i], targetWidth, sharpenMode, tag);
+      processedItems.push(result);
     }
-  }, 80);
+
+    progressFill.style.width = '100%';
+    progressPercent.textContent = '100%';
+
+    setTimeout(() => {
+      progressWrap.classList.add('hidden');
+      statusBox.classList.remove('hidden');
+      previewContainer.classList.remove('hidden');
+
+      if (processedItems.length === 1) {
+        statusText.textContent = `Ready! Upscaled to ${tag} Ultra-HD`;
+        downloadAllText.textContent = `Download ${tag} PNG Image`;
+      } else {
+        statusText.textContent = `Ready! ${processedItems.length} Images Upscaled to ${tag} Ultra-HD`;
+        downloadAllText.textContent = `Download All ${processedItems.length} Images (ZIP)`;
+      }
+
+      renderThumbnails();
+      showPreviewAtIndex(0);
+    }, 200);
+
+  } catch (err) {
+    alert('Memory limit reached on mobile for 8K batch. Try 4K resolution or fewer images at once.');
+    progressWrap.classList.add('hidden');
+  } finally {
+    upscaleBtn.disabled = false;
+    btnText.textContent = selectedFiles.length > 1
+      ? `Upscale All (${selectedFiles.length}) to ${tag} HD`
+      : `Upscale to ${tag} HD Now`;
+  }
 });
 
-// Download Handler
-downloadBtn.addEventListener('click', () => {
-  if (!finalBlobUrl) return;
+// Download All (Single PNG if 1 file, ZIP Bundle if multiple files)
+downloadAllBtn.addEventListener('click', async () => {
+  if (processedItems.length === 0) return;
+
+  if (processedItems.length === 1) {
+    const item = processedItems[0];
+    const url = URL.createObjectURL(item.blob);
+    const link = document.createElement('a');
+    link.download = item.name;
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return;
+  }
+
+  downloadAllBtn.disabled = true;
+  const origText = downloadAllText.textContent;
+  downloadAllText.textContent = 'Packing ZIP file... Please wait';
+
+  try {
+    const zip = new JSZip();
+    processedItems.forEach((item) => {
+      zip.file(item.name, item.blob);
+    });
+
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    const tag = resolutionSelect.value === '7680' ? '8K' : resolutionSelect.value === '3840' ? '4K' : '2K';
+    const url = URL.createObjectURL(zipBlob);
+    const link = document.createElement('a');
+    link.download = `Fruxa_${tag}_Upscaled_Batch.zip`;
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (err) {
+    alert('Error creating ZIP. Please download images individually below.');
+  } finally {
+    downloadAllBtn.disabled = false;
+    downloadAllText.textContent = origText;
+  }
+});
+
+// Download Currently Selected Single Image
+downloadSingleBtn.addEventListener('click', () => {
+  const item = processedItems[activeIndex];
+  if (!item) return;
+  const url = URL.createObjectURL(item.blob);
   const link = document.createElement('a');
-  const tag = resolutionSelect.value === '7680' ? '8K' : resolutionSelect.value === '3840' ? '4K' : '2K';
-  link.download = `${originalFileName}_${tag}_UltraHD.png`;
-  link.href = finalBlobUrl;
+  link.download = item.name;
+  link.href = url;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
 });
 
 // Reset Handler
 resetBtn.addEventListener('click', () => {
   imageInput.value = '';
-  fileNameDisplay.textContent = 'No file chosen';
-  loadedImage = null;
-  originalDataUrl = null;
+  selectedFiles = [];
+  processedItems = [];
+  fileNameDisplay.textContent = 'No files chosen';
   statusBox.classList.add('hidden');
   previewContainer.classList.add('hidden');
+  progressWrap.classList.add('hidden');
   resetZoomAndSlider();
-  if (finalBlobUrl) {
-    URL.revokeObjectURL(finalBlobUrl);
-    finalBlobUrl = null;
-  }
 });
