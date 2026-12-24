@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>8K Ultra-HD Image Upscaler</title>
+  <title>8K Ultra-HD Batch Image Upscaler</title>
+  <script src="https://cloudflare.com"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -28,7 +29,7 @@
       border-radius: 16px;
       padding: 20px;
       width: 100%;
-      max-width: 440px;
+      max-width: 460px;
       box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
     }
 
@@ -150,6 +151,38 @@
     .upscale-btn:hover { background-color: #ea580c; }
     .upscale-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
+    .progress-wrap {
+      margin-top: 12px;
+      background-color: #080d14;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .progress-text {
+      font-size: 12px;
+      color: #f97316;
+      font-weight: 600;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: 6px;
+      background-color: #1e293b;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background-color: #10b981;
+      transition: width 0.2s ease;
+    }
+
     .status-box {
       margin-top: 12px;
       font-size: 12.5px;
@@ -159,10 +192,42 @@
       align-items: center;
       gap: 6px;
     }
-
     .preview-area { margin-top: 12px; }
 
-    /* Zoom Toolbar */
+    .thumb-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+    }
+
+    .thumb-strip::-webkit-scrollbar { height: 5px; }
+    .thumb-strip::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+
+    .thumb-item {
+      width: 56px;
+      height: 56px;
+      border-radius: 6px;
+      border: 2px solid #1e293b;
+      overflow: hidden;
+      flex-shrink: 0;
+      cursor: pointer;
+      position: relative;
+      background: #000;
+    }
+
+    .thumb-item.active {
+      border-color: #f97316;
+      box-shadow: 0 0 8px rgba(249, 115, 22, 0.5);
+    }
+
+    .thumb-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
     .zoom-toolbar {
       display: flex;
       align-items: center;
@@ -194,11 +259,10 @@
 
     .z-btn:hover { background-color: #334155; }
 
-    /* Comparison Viewport */
     .compare-viewport {
       position: relative;
       width: 100%;
-      height: 260px;
+      height: 250px;
       overflow: hidden;
       border: 1px solid #263547;
       border-top: none;
@@ -230,17 +294,13 @@
       display: block;
     }
 
-    /* Before Image clipped by slider */
     #beforeImg {
       clip-path: inset(0 50% 0 0);
       z-index: 2;
     }
 
-    #afterImg {
-      z-index: 1;
-    }
+    #afterImg { z-index: 1; }
 
-    /* Split Divider Line */
     .slider-line {
       position: absolute;
       top: 0;
@@ -290,8 +350,14 @@
     .badge-before { left: 8px; }
     .badge-after { right: 8px; color: #10b981; }
 
-    .download-btn {
+    .download-group {
       margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .download-btn {
       width: 100%;
       background-color: #10b981;
       color: #042f2e;
@@ -313,6 +379,25 @@
       color: #ffffff;
     }
 
+    .download-single-btn {
+      width: 100%;
+      background-color: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.2s;
+    }
+
+    .download-single-btn:hover { background-color: #334155; }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -324,12 +409,12 @@
       <button id="resetBtn" class="close-btn" title="Reset">✕</button>
     </div>
 
-    <p class="subtitle">Free High-Quality Sharpen + Detail Boost (Up to 8K 7680px)</p>
+    <p class="subtitle">Batch Sharpen + Detail Boost (Select Multiple Images up to 8K)</p>
 
     <div class="file-box">
-      <label for="imageInput" class="choose-btn">Choose file</label>
-      <span id="fileName" class="file-name">No file chosen</span>
-      <input type="file" id="imageInput" accept="image/*" class="hidden" />
+      <label for="imageInput" class="choose-btn">Choose files</label>
+      <span id="fileName" class="file-name">No files chosen</span>
+      <input type="file" id="imageInput" accept="image/*" multiple class="hidden" />
     </div>
 
     <div class="controls-row">
@@ -347,15 +432,26 @@
     </div>
 
     <button id="upscaleBtn" class="upscale-btn">
-      <span>🚀</span> <span id="btnText">Upscale to 8K HD Now</span>
+      <span>🚀</span> <span id="btnText">Upscale All to 8K HD Now</span>
     </button>
 
-    <div id="statusBox" class="status-box hidden">
-      <span>✅</span> <span id="statusText">Ready! Upscaled to 7680×4320 (8K Ultra-HD)</span>
+    <div id="progressWrap" class="progress-wrap hidden">
+      <div class="progress-text">
+        <span id="progressLabel">Processing image 1 of 1...</span>
+        <span id="progressPercent">0%</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div id="progressFill" class="progress-bar-fill"></div>
+      </div>
     </div>
 
-    <!-- Preview with Before/After Slider + Zoom -->
+    <div id="statusBox" class="status-box hidden">
+      <span>✅</span> <span id="statusText">Ready! All images upscaled</span>
+    </div>
+
     <div id="previewContainer" class="preview-area hidden">
+      <div id="thumbStrip" class="thumb-strip hidden"></div>
+
       <div class="zoom-toolbar">
         <span id="zoomLevelText">Zoom: 100%</span>
         <div class="zoom-btns">
@@ -379,9 +475,15 @@
         </div>
       </div>
 
-      <button id="downloadBtn" class="download-btn">
-        <span>⬇️</span> <span id="downloadText">Download 8K PNG Image</span>
-      </button>
+      <div class="download-group">
+        <button id="downloadAllBtn" class="download-btn">
+          <span>📦</span> <span id="downloadAllText">Download All 8K Images (ZIP)</span>
+        </button>
+
+        <button id="downloadSingleBtn" class="download-single-btn hidden">
+          <span>⬇️</span> <span id="downloadSingleText">Download Selected Image Only</span>
+        </button>
+      </div>
     </div>
   </div>
 
